@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NetGuard Hybrid IDS</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <div>
+    <div class="eyebrow">NETWORK SECURITY · ACADEMIC LAB</div>
+    <h1>NetGuard <span>Hybrid IDS</span></h1>
+    <p>Phát hiện bất thường bằng luật và One-Class SVM</p>
+  </div>
+  <div class="status-pill"><i></i><span id="modelStatus">Đang kiểm tra mô hình...</span></div>
+</header>
+
+<main class="container">
+  <section class="notice">
+    <strong>Chế độ phòng thí nghiệm:</strong> Dữ liệu là dữ liệu mô phỏng. Chặn/gỡ chặn chỉ thay đổi trạng thái trong ứng dụng, không tác động firewall hay máy chủ thật.
+  </section>
+
+  <section class="stats">
+    <article class="stat"><span>Mô hình ML</span><b>One-Class SVM</b><small>Kernel RBF · huấn luyện normal-only</small></article>
+    <article class="stat"><span>Luật chính</span><b id="thresholdStat">≥ 5 lần / 60 giây</b><small>Ngưỡng có thể điều chỉnh</small></article>
+    <article class="stat"><span>IP đang chặn</span><b id="blockedCount">0</b><small>Danh sách mô phỏng</small></article>
+    <article class="stat"><span>Sự kiện đã phân tích</span><b id="eventCount">0</b><small>Tối đa 100 bản ghi gần nhất</small></article>
+  </section>
+
+  <div class="layout">
+    <section class="panel">
+      <div class="panel-head">
+        <div><div class="eyebrow">DETECTION ENGINE</div><h2>Phân tích hành vi đăng nhập</h2></div>
+        <span class="tag">Rule + ML</span>
+      </div>
+
+      <div class="scenario-row">
+        <label for="scenario">Nạp kịch bản mẫu</label>
+        <select id="scenario">
+          <option value="normal">Hoạt động bình thường</option>
+          <option value="bruteforce">Dò đoán mật khẩu</option>
+          <option value="password_spray">Password spraying</option>
+          <option value="unusual_success">Đăng nhập thành công bất thường</option>
+        </select>
+        <button class="secondary" id="loadScenario">Nạp dữ liệu</button>
+      </div>
+
+      <form id="analysisForm">
+        <div class="form-grid">
+          <label>IP nguồn<input id="ip" value="192.0.2.18" required></label>
+          <label>Ngưỡng luật<input id="threshold" type="number" min="1" max="100" value="5"></label>
+          <label>Số lần thất bại / 60s<input id="failed_count_60s" type="number" min="0" value="4"></label>
+          <label>Số lần thất bại / 300s<input id="failed_count_300s" type="number" min="0" value="8"></label>
+          <label>Số lần thành công / 60s<input id="success_count_60s" type="number" min="0" value="1"></label>
+          <label>Tỷ lệ thất bại (0–1)<input id="failure_ratio" type="number" min="0" max="1" step="0.01" value="0.8"></label>
+          <label>Số tài khoản khác nhau<input id="unique_accounts" type="number" min="0" value="1"></label>
+          <label>Khoảng cách trung bình (giây)<input id="avg_interval" type="number" min="0" step="0.1" value="30"></label>
+          <label>Thành công sau thất bại (0/1)<input id="success_after_failure" type="number" min="0" max="1" value="0"></label>
+          <label>Ngoài giờ thông thường (0/1)<input id="off_hours" type="number" min="0" max="1" value="0"></label>
+        </div>
+        <button class="primary full" type="submit">Phân tích bằng Rule + OCSVM</button>
+      </form>
+      <div class="upload">
+        <div><strong>Phân tích hàng loạt từ CSV</strong><small>CSV cần có đủ 8 cột đặc trưng; tùy chọn cột ip.</small></div>
+        <input type="file" id="csvFile" accept=".csv">
+        <button class="secondary" id="uploadCsv">Phân tích CSV</button>
+      </div>
+    </section>
+
+    <section class="panel result-panel">
+      <div class="panel-head"><div><div class="eyebrow">LATEST ANALYSIS</div><h2>Kết quả phân tích</h2></div><span id="levelBadge" class="level neutral">Chưa có</span></div>
+      <div id="emptyState" class="empty">Chọn một kịch bản hoặc nhập dữ liệu rồi nhấn phân tích.</div>
+      <div id="result" class="result hidden">
+        <div class="decision" id="decisionText"></div>
+        <p class="reason" id="reasonText"></p>
+        <div class="detector-results">
+          <div class="detector-card"><span>Rule-based</span><b id="ruleResult">—</b><small id="ruleDetail"></small></div>
+          <div class="detector-card"><span>One-Class SVM</span><b id="mlResult">—</b><small id="mlDetail"></small></div>
+        </div>
+        <div class="score-row"><span>OCSVM decision score</span><strong id="score">—</strong></div>
+        <div class="actions">
+          <button id="blockBtn" class="danger">Chặn IP mô phỏng</button>
+          <button id="unblockBtn" class="secondary">Gỡ chặn IP</button>
+        </div>
+        <small class="muted">Điểm OCSVM không phải xác suất tấn công. Cần xác minh trước khi phản ứng.</small>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head"><div><div class="eyebrow">EVENT HISTORY</div><h2>Lịch sử phân tích</h2></div><button class="secondary" id="resetBtn">Xóa phiên mô phỏng</button></div>
+    <div class="table-wrap">
+      <table><thead><tr><th>IP</th><th>Rule</th><th>OCSVM</th><th>Mức kết hợp</th><th>Kết luận</th></tr></thead>
+      <tbody id="eventRows"><tr><td colspan="5" class="muted">Chưa có sự kiện.</td></tr></tbody></table>
+    </div>
+  </section>
+
+  <section class="panel guide">
+    <div class="eyebrow">HOW TO READ THE RESULT</div>
+    <h2>Cách kết hợp hai phương pháp</h2>
+    <div class="guide-grid">
+      <div><b>Rule + / ML +</b><p>Cả luật và mô hình đều phát hiện. Ưu tiên xác minh.</p></div>
+      <div><b>Rule + / ML −</b><p>Đạt ngưỡng cố định nhưng OCSVM chưa coi là bất thường.</p></div>
+      <div><b>Rule − / ML +</b><p>Chưa đạt ngưỡng nhưng hành vi khác vùng bình thường đã học.</p></div>
+      <div><b>Rule − / ML −</b><p>Chưa có dấu hiệu theo hai bộ phát hiện; không đồng nghĩa an toàn tuyệt đối.</p></div>
+    </div>
+  </section>
+</main>
+<footer>NetGuard Hybrid IDS · Mô hình học tập, không dùng trực tiếp để chặn lưu lượng sản xuất.</footer>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
